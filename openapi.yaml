@@ -736,11 +736,11 @@ paths:
       operationId: getCatalogAggregations
       responses:
         '200':
-          description: A description of the available aggregations
+          description: An AggregationCollection
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AggregationsDescription'
+                $ref: '#/components/schemas/AggregationCollection'
 
   /catalogs/{catalogId}/aggregate:
     parameters:
@@ -934,9 +934,6 @@ components:
     SearchBody:
       type: object
       description: STAC Item Search request body (same shape as the core /search endpoint). Supports spatial (bbox, intersects), temporal (datetime), and collection filtering.
-    AggregationsDescription:
-      type: object
-      description: A schema-like description of the aggregations available (upstream STAC API - Aggregation `/aggregations` response)
     AggregationCollection:
       type: object
       description: |

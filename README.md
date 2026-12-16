@@ -67,8 +67,8 @@ Instead, implementations SHOULD maintain a backend mapping of parent-child relat
 | `GET` | `/catalogs/{catalogId}/collection-queryables` | Collection Search queryables for the scoped collections listing (recommended path; the `queryables` link is authoritative and the path is implementation-chosen). Applies only when `collection-search#filter` is bound via the `#collection-search` marker class. |
 | `GET` | `/catalogs/{catalogId}/collection-sortables` | Collection Search sortables for the scoped collections listing (recommended path; the `sortables` link is authoritative and the path is implementation-chosen). Applies only when `collection-search#sortables` is bound via the `#collection-search` marker class. |
 | `GET` | `/catalogs/{catalogId}/aggregations` | Aggregation schema (Aggregation Extension). Describes the aggregations available over this catalog's descendant scope. Exposed only if the API advertises `multi-tenant-catalogs#aggregation`; see [Scoped Aggregation](#scoped-aggregation). |
-| `GET` | `/catalogs/{catalogId}/aggregate` | **Scoped Aggregation.** Aggregates the Items in this catalog's descendant scope (Aggregation Extension). Exposed only if the API advertises `multi-tenant-catalogs#aggregation`. |
-| `POST` | `/catalogs/{catalogId}/aggregate` | **Scoped Aggregation.** Same as `GET`, with the Aggregation Extension request body. Exposed only if the API advertises `multi-tenant-catalogs#aggregation`. |
+| `GET` | `/catalogs/{catalogId}/aggregate` | **Scoped Aggregation.** Aggregates the Items in this catalog's descendant scope (Aggregation Extension). MUST be exposed only if the API advertises `multi-tenant-catalogs#aggregation`. |
+| `POST` | `/catalogs/{catalogId}/aggregate` | **Scoped Aggregation.** Same as `GET`, with the Aggregation Extension request body. MAY be exposed only if the API advertises `multi-tenant-catalogs#aggregation`. |
 | `GET` | `/catalogs/{catalogId}/collections/{collectionId}` | Gets a specific collection definition. |
 | `GET` | `/catalogs/{catalogId}/collections/{collectionId}/queryables` | Filter Extension. Lists the queryable fields for filtering items in this collection. **OPTIONAL.** Expose only if `/catalogs/{catalogId}/conformance` lists the Filter class (`http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter`). |
 | `GET` | `/catalogs/{catalogId}/collections/{collectionId}/items` | **Item Search.** Fetches items from this specific collection. |
@@ -206,29 +206,29 @@ To properly support the recursive nature of the Multi-Tenant Catalogs extension,
 
 ## Scoped Aggregation
 
-`GET /catalogs/{catalogId}/aggregations`, `GET /catalogs/{catalogId}/aggregate`, and `POST /catalogs/{catalogId}/aggregate` are the catalog-scoped counterparts of the root `/aggregations` and `/aggregate` endpoints defined by the [STAC API - Aggregation](https://github.com/stac-api-extensions/aggregation) extension. They are OPTIONAL and MUST only be exposed if the API advertises the `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation` conformance class.
+`/catalogs/{catalogId}/aggregations` and `/catalogs/{catalogId}/aggregate` are the catalog-scoped counterparts of the root `/aggregations` and `/aggregate` endpoints defined by the [STAC API - Aggregation](https://github.com/stac-api-extensions/aggregation) extension. `GET /catalogs/{catalogId}/aggregations` and `GET /catalogs/{catalogId}/aggregate` MUST be exposed if the API advertises the `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation` conformance class. `POST /catalogs/{catalogId}/aggregate` MAY be exposed under the same condition, advertised by a `rel="aggregate"` link with `"method": "POST"`.
 
 As with the [Scoped Collection Listing](#scoped-collection-listing), this extension does not redefine the aggregation model. The marker class is a **binding marker**:
 
 * **Reused as-is:** request parameters, the `aggregations` parameter, the aggregation operations, the `AggregationCollection` and `Aggregation` response formats, and their semantics. The `aggregate` and `aggregations` link relations keep their upstream meaning.
 * **Scope:** Items are evaluated over the same set as the [Scoped Search](#scoped-search-recursive-traversal): Items of all Collections directly linked to `{catalogId}`, and of all Collections linked to any descendant Sub-Catalog.
+* **Out of scope:** The collection-level endpoints defined by the upstream extension, `/collections/{collectionId}/aggregate` and `/collections/{collectionId}/aggregations`, are not bound by the marker class and MUST NOT be exposed under `/catalogs/{catalogId}`.
 
 Dependencies and conformance:
 
-* The marker MUST NOT be advertised unless the upstream `https://api.stacspec.org/v0.3.0/aggregation` base class is also advertised and the API serves the root `/aggregate` and `/aggregations` endpoints under it. Upstream classes are matched regardless of their version segment.
-* The upstream `aggregation#query` and `aggregation#filter` classes bind their parameter groups to the scoped endpoints only when advertised, and each parameter group applies only when its upstream class is also advertised. `#filter` presumes a CQL2 conformance class, as in the Scoped Collection Listing.
+* The marker MUST NOT be advertised unless the upstream `https://api.stacspec.org/v0.3.0/aggregation` base class is also advertised in the Global Root (`/`) `conformsTo` and the API serves the root `/aggregate` and `/aggregations` endpoints under it. 
 * The marker MUST be advertised in the Global Root (`/`) `conformsTo`, and SHOULD be listed by `GET /catalogs/{catalogId}/conformance`.
-* The binding does not require Item Search or `multi-tenant-catalogs/search`.
 
 Scope and deduplication:
 
 * The scope is a **set of distinct Collections**. A Collection reachable through several paths (directly under `{catalogId}`, or through one or more descendant Sub-Catalogs) is included once.
 * Each Item is evaluated at most once. Totals, `datetime_min`/`datetime_max`, bucket `frequency`, and `overflow` therefore count each in-scope Item exactly once, regardless of how many catalogs link its Collection.
 * Unlike `GET /catalogs/{catalogId}/collections`, which lists only directly linked Collections, aggregations include Collections reachable only through descendant Sub-Catalogs.
-* The request `collections` parameter (or field) is intersected with the scope. Out-of-scope values are ignored, or rejected with an error as in the Scoped Search.
-* All other constraints (`ids`, `bbox`, `intersects`, `datetime`, filters) are ANDed onto the scope and MUST NOT cause Items outside it to contribute to any aggregation, including `overflow`.
+* The request `collections` parameter (for example `GET /catalogs/{catalogId}/aggregate?collections=a,b`) is intersected with the scope. Out-of-scope values are ignored, or rejected with an error as in the Scoped Search.
+* All other constraints (`bbox`, `intersects`, `datetime`, filters) are ANDed onto the scope and MUST NOT cause Items outside it to contribute to any aggregation, including `overflow`.
+* `ids` does not bypass the scope. Even though upstream `ids` ignores the other filter parameters, the scope (including the `collections` intersection) still applies.
 * `limit` and pagination have no meaning for aggregations, as upstream. The `POST` body is the upstream `/aggregate` request body. `POST` does not conflict with the Transaction endpoints, which use different paths.
-* The `GET /catalogs/{catalogId}/aggregations` schema SHOULD NOT expose hierarchy-management fields (e.g., `parent_ids`).
+* A catalog whose descendant scope contains no Collections is not an error: the endpoints return 200 with an AggregationCollection equivalent to aggregating over an empty Item set (e.g., a total_count of 0); implementations MAY short-circuit without querying the index.
 
 ## Sub-Catalog Conformance
 
@@ -349,7 +349,7 @@ This resource acts as the Landing Page for the provider or a nested sub-folder.
 * `rel="child"`: MUST point to any immediate Sub-Catalogs (`/catalogs/{subId}`) AND any linked Collections (`/catalogs/{catalogId}/collections/{collectionId}`).
 * `rel="children"`: If the API implements the `https://api.stacspec.org/v1.0.0/children` conformance class, this MUST point to `/catalogs/{catalogId}/children` when the catalog contains `rel="child"` links (required by STAC API - Children v1.0.0).
 * `rel="search"`: MAY point to `/catalogs/{catalogId}/search` if the API implements the scoped search functionality.
-* `rel="aggregate"` and `rel="aggregations"`: MUST point to `/catalogs/{catalogId}/aggregate` and `/catalogs/{catalogId}/aggregations` if the API advertises the `#aggregation` marker class. The `method` field follows the upstream Aggregation Extension rules for `GET` and `POST`.
+* `rel="aggregate"` and `rel="aggregations"`: MUST point to `/catalogs/{catalogId}/aggregate` and `/catalogs/{catalogId}/aggregations` if the API advertises the `#aggregation` marker class. A `rel="aggregate"` link advertises `POST` with `"method": "POST"`; without a `method` field, only `GET` is supported. 
 
 ### 3. The Global Collection (`/collections/{collectionId}`)
 This resource represents a Collection accessible via the standard STAC core endpoint (flat, global discovery).
@@ -357,7 +357,6 @@ This resource represents a Collection accessible via the standard STAC core endp
 * `rel="parent"`: MUST point to **exactly one** parent, which is the Global Root (`/`).
 * `rel="related"`: MAY include a link for every Sub-Catalog that claims this collection as a child, exposing the poly-hierarchy.
 * `rel="root"`: MUST point to the Global Root (`/`).
-
 ### 4. The Scoped Collection Endpoints (`/catalogs/{catalogId}/collections/{collectionId}/*`)
 This resource, and all of its sub-resources, represents a Collection within the context of a specific Catalog. The `rel="parent"` link is locked to the scoped path to preserve contextual breadcrumb navigation.
 * `rel="self"`: MUST point to `/catalogs/{catalogId}/collections/{collectionId}`.
@@ -365,6 +364,7 @@ This resource, and all of its sub-resources, represents a Collection within the 
 * `rel="related"`: MAY be included to expose the collection's alternative parents in the poly-hierarchy.
 * `rel="canonical"`: SHOULD point to the global `/collections/{collectionId}` endpoint, identifying it as the primary, authoritative URL for the resource regardless of which catalog it was accessed through.
 * `rel="duplicate"`: MAY be provided to point to other scoped paths where this identical resource can be accessed.
+* `rel="aggregate"` and `rel="aggregations"`: MUST be included and MUST point to `/collections/{collectionId}/aggregate` and `/collections/{collectionId}/aggregations` if the API advertises the upstream `https://api.stacspec.org/v0.3.0/aggregation` conformance class.
 
 > [!NOTE]
 > **Contextual vs. Global Navigation:** The distinction between scoped and global endpoints is critical for STAC Browser and other UI clients. Scoped endpoints lock the breadcrumb trail to a single parent for clarity, while global endpoints expose the full poly-hierarchy graph. Implementations MUST respect this distinction when generating `rel="parent"` and `rel="related"` links.
@@ -378,7 +378,7 @@ This resource, and all of its sub-resources, represents a Collection within the 
 > - `/collections/{collectionId}/queryables`
 > - `/queryables?collections={collectionId}`
 
-When the API implements an extension that defines a link on `/collections/{collectionId}`, such as the [Filter](https://github.com/stac-api-extensions/filter) queryables link, the [Sort](https://github.com/stac-api-extensions/sort) sortables link, or the [Aggregation](https://github.com/stac-api-extensions/aggregation) `aggregate` and `aggregations` links, the scoped collection SHOULD include the same link, with the `rel` that extension defines. The `href` MAY point to the global endpoint (for example `/collections/{collectionId}/queryables`), which the conformance classes of the Global Root cover, or to a scoped equivalent where the API exposes one (see [Sub-Catalog Conformance](#sub-catalog-conformance)). A scoped equivalent MAY use the global endpoint's path below `/catalogs/{catalogId}`, for example `/catalogs/{catalogId}/collections/{collectionId}/sortables` or `/catalogs/{catalogId}/collections/{collectionId}/aggregations`. This extension reserves only the queryables paths (see [Filter Extension & Queryables](#filter-extension--queryables)).
+When the API implements an extension that defines a link on `/collections/{collectionId}`, such as the [Filter](https://github.com/stac-api-extensions/filter) queryables link, the [Sort](https://github.com/stac-api-extensions/sort) sortables link, the scoped collection SHOULD include the same link, with the `rel` that extension defines. The `href` MAY point to the global endpoint (for example `/collections/{collectionId}/queryables`), which the conformance classes of the Global Root cover, or to a scoped equivalent where the API exposes one (see [Sub-Catalog Conformance](#sub-catalog-conformance)). A scoped equivalent MAY use the global endpoint's path below `/catalogs/{catalogId}`, for example `/catalogs/{catalogId}/collections/{collectionId}/sortables`. This extension reserves only the queryables paths (see [Filter Extension & Queryables](#filter-extension--queryables)).
 
 > [!WARNING]
 > The `rel="duplicate"` link is optional to allow implementations to omit the reference if such endpoints should be protected and hidden from clients. Otherwise, it is RECOMMENDED to provide these links for better interoperability and discoverability, allowing clients to deduplicate resources in their UIs.
