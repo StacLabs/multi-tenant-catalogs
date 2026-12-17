@@ -202,7 +202,7 @@ To properly support the recursive nature of the Multi-Tenant Catalogs extension,
 1. All Collections directly linked as children of `{catalogId}`.
 2. All Collections linked to **any descendant Sub-Catalog** nested beneath `{catalogId}`.
 
-**Security & Intersections:** The API MUST ensure that users cannot escape the catalog boundary. If a user provides a `collections` array in their search payload, the API MUST compute the intersection of the user's requested collections and the catalog's allowed descendant collections. Any requested collections outside of the descendant tree MUST be ignored or result in an error.
+**Security & Intersections:** The API MUST ensure that users cannot escape the catalog boundary. If a user provides a `collections` array in their search payload, the API MUST compute the intersection of the user's requested collections and the catalog's allowed descendant collections. Any requested collections outside of the descendant tree MUST be ignored or result in an authorization error (`403 Forbidden`).
 
 ## Scoped Aggregation
 
@@ -216,8 +216,10 @@ As with the [Scoped Collection Listing](#scoped-collection-listing), this extens
 
 Dependencies and conformance:
 
-* The marker MUST NOT be advertised unless the upstream `https://api.stacspec.org/v0.3.0/aggregation` base class is also advertised in the Global Root (`/`) `conformsTo` and the API serves the root `/aggregate` and `/aggregations` endpoints under it. 
 * The marker MUST be advertised in the Global Root (`/`) `conformsTo`, and SHOULD be listed by `GET /catalogs/{catalogId}/conformance`.
+* The marker MUST NOT be advertised unless the upstream `aggregation` base class is also advertised in the Global Root (`/`) `conformsTo` and the API serves the root `/aggregate` and `/aggregations` endpoints under it. As in the [Scoped Collection Listing](#scoped-collection-listing), upstream classes are matched on the conformance class regardless of their version segment (`https://api.stacspec.org/v0.3.0/aggregation` at the time of writing).
+* The upstream `aggregation#query` and `aggregation#filter` classes bind their parameter groups to the scoped endpoints only when the API advertises them (in the Global Root `conformsTo`, alongside the base class); each parameter group applies only when its class is advertised. Per [Sub-Catalog Conformance](#sub-catalog-conformance), `GET /catalogs/{catalogId}/conformance` SHOULD list the bound classes. `#filter` presumes a CQL2 conformance class, as in the Scoped Collection Listing.
+* The binding does not require Item Search or `multi-tenant-catalogs/search`.
 
 Scope and deduplication:
 
@@ -228,7 +230,8 @@ Scope and deduplication:
 * All other constraints (`bbox`, `intersects`, `datetime`, filters) are ANDed onto the scope and MUST NOT cause Items outside it to contribute to any aggregation, including `overflow`.
 * `ids` does not bypass the scope. Even though upstream `ids` ignores the other filter parameters, the scope (including the `collections` intersection) still applies.
 * `limit` and pagination have no meaning for aggregations, as upstream. The `POST` body is the upstream `/aggregate` request body. `POST` does not conflict with the Transaction endpoints, which use different paths.
-* A catalog whose descendant scope contains no Collections is not an error: the endpoints return 200 with an AggregationCollection equivalent to aggregating over an empty Item set (e.g., a total_count of 0); implementations MAY short-circuit without querying the index.
+* The `GET /catalogs/{catalogId}/aggregations` schema SHOULD NOT expose hierarchy-management fields (e.g., `parent_ids`) or other fields that would reveal a collection's membership in catalogs the caller cannot access.
+* A catalog whose descendant scope contains no Collections is not an error: the endpoints return `200`, `/aggregate` with an `AggregationCollection` equivalent to aggregating over an empty Item set (e.g., a `total_count` of `0`) and `/aggregations` with the usual schema document; implementations MAY short-circuit without querying the index.
 
 ## Sub-Catalog Conformance
 
@@ -349,7 +352,7 @@ This resource acts as the Landing Page for the provider or a nested sub-folder.
 * `rel="child"`: MUST point to any immediate Sub-Catalogs (`/catalogs/{subId}`) AND any linked Collections (`/catalogs/{catalogId}/collections/{collectionId}`).
 * `rel="children"`: If the API implements the `https://api.stacspec.org/v1.0.0/children` conformance class, this MUST point to `/catalogs/{catalogId}/children` when the catalog contains `rel="child"` links (required by STAC API - Children v1.0.0).
 * `rel="search"`: MAY point to `/catalogs/{catalogId}/search` if the API implements the scoped search functionality.
-* `rel="aggregate"` and `rel="aggregations"`: MUST point to `/catalogs/{catalogId}/aggregate` and `/catalogs/{catalogId}/aggregations` if the API advertises the `#aggregation` marker class. A `rel="aggregate"` link advertises `POST` with `"method": "POST"`; without a `method` field, only `GET` is supported. 
+* `rel="aggregate"` and `rel="aggregations"`: MUST point to `/catalogs/{catalogId}/aggregate` and `/catalogs/{catalogId}/aggregations` if the API advertises the `#aggregation` marker class. A `rel="aggregate"` link advertises `POST` with `"method": "POST"`; without a `method` field, only `GET` is supported.
 
 ### 3. The Global Collection (`/collections/{collectionId}`)
 This resource represents a Collection accessible via the standard STAC core endpoint (flat, global discovery).
@@ -357,6 +360,7 @@ This resource represents a Collection accessible via the standard STAC core endp
 * `rel="parent"`: MUST point to **exactly one** parent, which is the Global Root (`/`).
 * `rel="related"`: MAY include a link for every Sub-Catalog that claims this collection as a child, exposing the poly-hierarchy.
 * `rel="root"`: MUST point to the Global Root (`/`).
+
 ### 4. The Scoped Collection Endpoints (`/catalogs/{catalogId}/collections/{collectionId}/*`)
 This resource, and all of its sub-resources, represents a Collection within the context of a specific Catalog. The `rel="parent"` link is locked to the scoped path to preserve contextual breadcrumb navigation.
 * `rel="self"`: MUST point to `/catalogs/{catalogId}/collections/{collectionId}`.
