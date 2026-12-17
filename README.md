@@ -9,8 +9,8 @@
   - `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs/transaction` (optional)
   - `https://api.stacspec.org/v1.0.0/children` (recommended)
   - `https://api.stacspec.org/v1.0.0/children#type-filter` (optional; required if implementing `?type` filtering)
-  - `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search` (optional; binds advertised STAC API Collection Search conformance classes to the scoped collections listing)
-  - `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation` (optional; binds the STAC API Aggregation endpoints to the catalog-scoped descendant tree)
+  - `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search` (optional; binds advertised STAC API Collection Search conformance classes to the scoped collections listing)
+  - `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation` (optional; binds the STAC API Aggregation endpoints to the catalog-scoped descendant tree)
 - **Scope:** STAC API - Core
 - **Extension Maturity Classification:** Proposal
 - **Dependencies:**
@@ -22,6 +22,8 @@
   - [STAC API - Item Search](https://github.com/radiantearth/stac-api-spec/tree/main/item-search) (Required if implementing scoped search)
   - [STAC API - Transaction](https://github.com/radiantearth/stac-api-spec/tree/main/ogcapi-features/extensions/transaction) (Reference pattern)
 - **Owner**: @jonhealy1
+
+The version segment in this extension's own class URIs identifies the release that defines the class. Implementations match these classes on the conformance class name regardless of the version segment, so a later extension release does not invalidate earlier advertisements.
 
 ## Introduction
 
@@ -63,7 +65,7 @@ Instead, implementations SHOULD maintain a backend mapping of parent-child relat
 | `POST` | `/catalogs/{catalogId}/search` | **Scoped Search.** Performs a STAC search strictly bounded to this catalog's descendant tree. |
 | `GET` | `/catalogs/{catalogId}/children` | **Children (Recommended).** Lists all child resources (Catalogs and Collections). Expose this endpoint only if the API advertises the `https://api.stacspec.org/v1.0.0/children` conformance class. Filtering via `?type=Catalog` or `?type=Collection` additionally requires the `https://api.stacspec.org/v1.0.0/children#type-filter` conformance class. |
 | `GET` | `/catalogs/{catalogId}/catalogs` | **Sub-Catalogs List.** Lists only the child catalogs of this catalog (for hierarchy traversal). |
-| `GET` | `/catalogs/{catalogId}/collections` | **Scoped Collections List.** Lists the collections directly linked to this sub-catalog. The STAC Collection Search parameters apply if the API advertises the `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search` conformance class — see [Scoped Collection Listing](#scoped-collection-listing). |
+| `GET` | `/catalogs/{catalogId}/collections` | **Scoped Collections List.** Lists the collections directly linked to this sub-catalog. The STAC Collection Search parameters apply if the API advertises the `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search` conformance class — see [Scoped Collection Listing](#scoped-collection-listing). |
 | `GET` | `/catalogs/{catalogId}/collection-queryables` | Collection Search queryables for the scoped collections listing (recommended path; the `queryables` link is authoritative and the path is implementation-chosen). Applies only when `collection-search#filter` is bound via the `#collection-search` marker class. |
 | `GET` | `/catalogs/{catalogId}/collection-sortables` | Collection Search sortables for the scoped collections listing (recommended path; the `sortables` link is authoritative and the path is implementation-chosen). Applies only when `collection-search#sortables` is bound via the `#collection-search` marker class. |
 | `GET` | `/catalogs/{catalogId}/aggregations` | Aggregation schema (Aggregation Extension). Describes the aggregations available over this catalog's descendant scope. Required when the API advertises `multi-tenant-catalogs#aggregation`; see [Scoped Aggregation](#scoped-aggregation). |
@@ -87,7 +89,7 @@ the descendant catalogs' own scoped listings.
 Rather than redefining query parameters, this extension reuses the
 [STAC API - Collection Search](https://github.com/stac-api-extensions/collection-search)
 extension. The
-`https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search`
+`https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search`
 conformance class acts as a **binding marker**: when advertised, the
 Collection Search conformance classes the API advertises also apply to this
 scoped endpoint:
@@ -206,7 +208,7 @@ To properly support the recursive nature of the Multi-Tenant Catalogs extension,
 
 ## Scoped Aggregation
 
-`/catalogs/{catalogId}/aggregations` and `/catalogs/{catalogId}/aggregate` are the catalog-scoped counterparts of the root `/aggregations` and `/aggregate` endpoints defined by the [STAC API - Aggregation](https://github.com/stac-api-extensions/aggregation) extension. `GET /catalogs/{catalogId}/aggregations` and `GET /catalogs/{catalogId}/aggregate` MUST be exposed if the API advertises the `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation` conformance class. `POST /catalogs/{catalogId}/aggregate` MAY be exposed under the same condition, advertised by a `rel="aggregate"` link with `"method": "POST"`.
+`/catalogs/{catalogId}/aggregations` and `/catalogs/{catalogId}/aggregate` are the catalog-scoped counterparts of the root `/aggregations` and `/aggregate` endpoints defined by the [STAC API - Aggregation](https://github.com/stac-api-extensions/aggregation) extension. `GET /catalogs/{catalogId}/aggregations` and `GET /catalogs/{catalogId}/aggregate` MUST be exposed if the API advertises the `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation` conformance class. `POST /catalogs/{catalogId}/aggregate` MAY be exposed under the same condition, advertised by a `rel="aggregate"` link with `"method": "POST"`.
 
 As with the [Scoped Collection Listing](#scoped-collection-listing), this extension does not redefine the aggregation model. The marker class is a **binding marker**:
 
