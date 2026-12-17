@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: STAC API Multi-Tenant Catalogs Endpoint Extension
-  version: 1.0.0
+  version: 1.1.0
   description: |
     An extension that adds a dedicated `/catalogs` endpoint to support a 
     Multi-Tenant architecture. It allows a STAC API to act as a registry for 
@@ -360,7 +360,7 @@ paths:
         The catalog-scoped counterpart of the STAC `/collections` listing,
         returning the collections directly linked to `{catalogId}`.
         STAC API Collection Search parameters apply only when the API
-        advertises the `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#collection-search`
+        advertises the `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#collection-search`
         conformance class, and each parameter group then applies only when the
         corresponding upstream `collection-search` conformance class is also
         advertised (matched regardless of its version segment). `limit` and
@@ -729,7 +729,7 @@ paths:
       summary: Get aggregations available within this sub-catalog
       description: |
         OPTIONAL. Exposed only if the API advertises
-        `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation`.
+        `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation`.
         Describes the aggregations available over the Items in this catalog's
         descendant scope, following the upstream STAC API - Aggregation
         `/aggregations` semantics (see "Scoped Aggregation" in the README).
@@ -763,7 +763,7 @@ paths:
       summary: Aggregate items within a sub-catalog's descendant tree
       description: |
         OPTIONAL. Exposed only if the API advertises
-        `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation`.
+        `https://api.stacspec.org/v1.1.0/multi-tenant-catalogs#aggregation`.
         Computes the upstream STAC API - Aggregation `/aggregate` operation over the
         distinct Items of the Collections directly linked to `{catalogId}` and of
         the Collections linked to any descendant Sub-Catalog. Each Item is counted
