@@ -16,6 +16,7 @@ info:
     * Children (Recommended): `https://api.stacspec.org/v1.0.0/children`
     * Children Type Filter (Optional): `https://api.stacspec.org/v1.0.0/children#type-filter`
     * Collection Search Binding (Optional): `.../multi-tenant-catalogs#collection-search`
+    * Aggregation Binding (Optional): `.../multi-tenant-catalogs#aggregation` (requires `https://api.stacspec.org/v0.3.0/aggregation`)
     
     Includes "Safety-First" transaction logic where deletions via this endpoint 
     are strictly organizational (unlinking) and never destructive to data.
@@ -716,6 +717,130 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sortables'
 
+  # ----------------------------------------------------------------------
+  # 14. SCOPED AGGREGATION (Optional)
+  # ----------------------------------------------------------------------
+  /catalogs/{catalogId}/aggregations:
+    parameters:
+      - $ref: '#/components/parameters/catalogId'
+    get:
+      tags:
+        - "Discovery (Optional Aggregation)"
+      summary: Get aggregations available within this sub-catalog
+      description: |
+        OPTIONAL. Exposed only if the API advertises
+        `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation`.
+        Describes the aggregations available over the Items in this catalog's
+        descendant scope, following the upstream STAC API - Aggregation
+        `/aggregations` semantics (see "Scoped Aggregation" in the README).
+        The schema SHOULD NOT expose hierarchy-management fields such as
+        `parent_ids`.
+      operationId: getCatalogAggregations
+      parameters:
+        - name: aggregations
+          in: query
+          description: Named aggregations to describe; when provided, only the requested aggregations are returned
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: A schema-like description of the aggregations available over the catalog's descendant scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AggregationsDescription'
+
+  /catalogs/{catalogId}/aggregate:
+    parameters:
+      - $ref: '#/components/parameters/catalogId'
+    get:
+      tags:
+        - "Discovery (Optional Aggregation)"
+      summary: Aggregate items within a sub-catalog's descendant tree
+      description: |
+        OPTIONAL. Exposed only if the API advertises
+        `https://api.stacspec.org/v1.0.0/multi-tenant-catalogs#aggregation`.
+        Computes the upstream STAC API - Aggregation `/aggregate` operation over the
+        distinct Items of the Collections directly linked to `{catalogId}` and of
+        the Collections linked to any descendant Sub-Catalog. Each Item is counted
+        once. The `collections` parameter is intersected with that scope (see
+        "Scoped Aggregation" in the README).
+
+        All other query parameters are defined by the upstream `aggregation#query`
+        and `aggregation#filter` classes and are not repeated here.
+      operationId: getCatalogAggregate
+      parameters:
+        - name: collections
+          in: query
+          description: Collection IDs to include; intersected with the catalog's descendant scope
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: aggregations
+          in: query
+          description: A list of named aggregations to compute and return
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: An AggregationCollection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AggregationCollection'
+        '400':
+          description: |
+            The request is invalid according to the upstream Aggregation
+            extension (see "Scoped Aggregation" in the README).
+        '403':
+          description: |
+            One or more requested `collections` are outside the catalog's descendant
+            tree and the implementation rejects out-of-scope requests instead of
+            ignoring them (see "Scoped Aggregation" in the README).
+    post:
+      tags:
+        - "Discovery (Optional Aggregation)"
+      summary: Aggregate items within a sub-catalog's descendant tree
+      description: |
+        Same semantics as the `GET` operation, with the upstream STAC API -
+        Aggregation `/aggregate` request body. Scope, deduplication, and
+        `collections` intersection follow "Scoped Aggregation" in the README.
+      operationId: postCatalogAggregate
+      requestBody:
+        description: Aggregation request body (upstream `/aggregate` shape)
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AggregateBody'
+      responses:
+        '200':
+          description: An AggregationCollection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AggregationCollection'
+        '400':
+          description: |
+            The request body is invalid according to the upstream Aggregation
+            extension (see "Scoped Aggregation" in the README).
+        '403':
+          description: |
+            One or more requested `collections` are outside the catalog's descendant
+            tree and the implementation rejects out-of-scope requests instead of
+            ignoring them (see "Scoped Aggregation" in the README).
+
 components:
   parameters:
     catalogId:
@@ -839,3 +964,38 @@ components:
     SearchBody:
       type: object
       description: STAC Item Search request body (same shape as the core /search endpoint). Supports spatial (bbox, intersects), temporal (datetime), and collection filtering.
+    AggregationsDescription:
+      type: object
+      description: A schema-like description of the aggregations available (upstream STAC API - Aggregation `/aggregations` response)
+    AggregationCollection:
+      type: object
+      description: |
+        Upstream STAC API - Aggregation `AggregationCollection` object.
+        Only the required fields are described here; other fields are defined by the upstream extension.
+      required:
+        - type
+        - aggregations
+      properties:
+        type:
+          type: string
+          enum:
+            - AggregationCollection
+        aggregations:
+          type: array
+          items:
+            type: object
+    AggregateBody:
+      type: object
+      description: |
+        Upstream STAC API - Aggregation `/aggregate` request body. `collections`
+        is described here because it is intersected with the catalog scope; other
+        fields are defined by `aggregation#query` and `aggregation#filter`.
+      properties:
+        collections:
+          type: array
+          items:
+            type: string
+        aggregations:
+          type: array
+          items:
+            type: string
